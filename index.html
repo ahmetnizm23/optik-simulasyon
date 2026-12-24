@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Geometrik Optik Simülasyonu (v3)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* Özel Kaydırıcı (Slider) */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 3px;
+            background: #334155;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            margin-top: -5px;
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+        }
+        .light-theme input[type=range]::-webkit-slider-runnable-track {
+            background: #cbd5e1;
+        }
+        .light-theme input[type=range]::-webkit-slider-thumb {
+            background: #0284c7;
+            box-shadow: 0 0 6px rgba(2, 132, 199, 0.4);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        canvas { display: block; width: 100%; height: 100%; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen flex flex-col md:flex-row transition-colors duration-200" id="appBody">
+
+    <!-- Üst Mobil Başlık -->
+    <div class="md:hidden flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800 z-20" id="mobileHeader">
+        <div class="flex items-center gap-2">
+            <span class="text-sky-400 font-bold text-sm">Geometrik Optik v3</span>
+        </div>
+        <button id="togglePanelBtn" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 transition">
+            Kontroller
+        </button>
+    </div>
+
+    <!-- Sol Kontrol Paneli -->
+    <aside id="controlPanel" class="fixed md:relative inset-y-0 left-0 w-72 md:w-80 bg-slate-900/95 backdrop-blur-md border-r border-slate-800 flex flex-col z-30 transform -translate-x-full md:translate-x-0 transition-transform duration-200 shadow-2xl md:shadow-none">
+        <!-- Başlık -->
+        <div class="p-4 border-b border-slate-800 flex items-center justify-between" id="panelHeader">
+            <div>
+                <h1 class="text-base font-bold text-sky-400 tracking-tight">Geometrik Optik <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 align-middle">v3</span></h1>
+                <p class="text-[11px] text-slate-400">Snap Kilidi • Vektörel • Dispersiyon</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button id="themeToggle" title="Koyu / Açık Tema" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                    <svg id="sunIcon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                    <svg id="moonIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                </button>
+                <button id="closePanelBtn" class="md:hidden p-2 rounded-lg bg-slate-800 text-slate-300">✕</button>
+            </div>
+        </div>
+
+        <!-- Kaydırılabilir Kontroller -->
+        <div class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-4">
+
+            <!-- Sekme Geçişi: Simülasyon / Günlük Hayat -->
+            <div class="grid grid-cols-2 gap-1 p-1 bg-slate-800/80 rounded-xl border border-slate-700/80">
+                <button id="tabSimBtn" class="py-1.5 text-xs font-semibold rounded-lg bg-sky-500 text-slate-950 transition shadow-sm">
+                    Simülasyon
+                </button>
+                <button id="tabDailyBtn" class="py-1.5 text-xs font-semibold rounded-lg text-slate-300 hover:text-white transition">
+                    Günlük Hayat
+                </button>
+            </div>
+
+            <!-- SİMÜLASYON SEKMESİ İÇERİĞİ (Sadece Işınlar) -->
+            <div id="simTabContent" class="space-y-4">
+
+                <!-- 1. Optik Eleman Seçimi -->
+                <section>
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">1. Optik Eleman</h2>
+                    <div class="grid grid-cols-2 gap-1.5" id="elementGrid">
+                        <button data-type="plane_mirror" class="el-btn px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span> Düz Ayna
+                        </button>
+                        <button data-type="concave_mirror" class="el-btn px-2.5 py-2 rounded-lg text-xs font-medium border border-sky-500 bg-sky-500/20 text-sky-300 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span> Çukur Ayna
+                        </button>
+                        <button data-type="convex_mirror" class="el-btn px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-indigo-400 shrink-0"></span> Tümsek Ayna
+                        </button>
+                        <button data-type="convex_lens" class="el-btn px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> İnce K. Mercek
+                        </button>
+                        <button data-type="concave_lens" class="el-btn px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span> Kalın K. Mercek
+                        </button>
+                        <button data-type="plane_glass" class="el-btn px-2.5 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span> Düz Cam Ortam
+                        </button>
+                    </div>
+                </section>
+
+                <!-- 2. Odak Uzaklığı (F) / Kırılma İndisi (n) -->
+                <section id="focalSection" class="bg-slate-800/40 p-3 rounded-xl border border-slate-800">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="focalSlider" class="text-xs font-medium text-slate-300">Referans Odak (F - Yeşil)</label>
+                        <span id="focalValue" class="text-xs font-mono font-bold text-sky-400">150 px</span>
+                    </div>
+                    <input type="range" id="focalSlider" min="70" max="260" value="150" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>Yakın (70)</span>
+                        <span>M = 2F</span>
+                        <span>Uzak (260)</span>
+                    </div>
+                </section>
+
+                <section id="iorSection" class="hidden bg-slate-800/40 p-3 rounded-xl border border-slate-800">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="iorSlider" class="text-xs font-medium text-slate-300">Baz Kırılma İndisi (n₀)</label>
+                        <span id="iorValue" class="text-xs font-mono font-bold text-cyan-400">1.50</span>
+                    </div>
+                    <input type="range" id="iorSlider" min="1.20" max="2.20" step="0.05" value="1.50" class="w-full">
+                    <p class="text-[10px] text-slate-400 mt-1.5">Kırmızı en az, mor en çok kırılır (Dispersiyon).</p>
+                </section>
+
+                <!-- 3. Işık Kaynakları -->
+                <section class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">2. Işık Kaynakları</h2>
+                        <button id="addLightBtn" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition shadow-sm">
+                            + Işık Ekle
+                        </button>
+                    </div>
+
+                    <div id="selectedLightCard" class="bg-slate-800/60 p-3 rounded-xl border border-slate-700/80 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-200" id="selectedLightTitle">Işık #1 (Seçili)</span>
+                            <button id="deleteLightBtn" class="text-[11px] text-rose-400 hover:text-rose-300 font-medium px-2 py-0.5 rounded bg-rose-500/10 hover:bg-rose-500/20 transition">
+                                Sil
+                            </button>
+                        </div>
+
+                        <!-- Işın Modu (Sadece Işınlar - Gözlemci Yok) -->
+                        <div>
+                            <label class="text-[11px] text-slate-400 block mb-1">Işın Modu</label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button data-ltype="ray" class="ltype-btn py-1.5 text-[11px] font-medium rounded-lg border border-sky-500 bg-sky-500/20 text-sky-300 transition">Tek Işın</button>
+                                <button data-ltype="parallel" class="ltype-btn py-1.5 text-[11px] font-medium rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Paralel (3)</button>
+                                <button data-ltype="point" class="ltype-btn py-1.5 text-[11px] font-medium rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 transition">Noktasal</button>
+                            </div>
+                        </div>
+
+                        <!-- Gökkuşağı Renk Paleti (KUTUSAYAMAM - 7 Renk) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-[11px] text-slate-400">Renk (KUTUSAYAMAM)</label>
+                                <span id="selectedColorName" class="text-[10px] font-semibold text-emerald-400">Yeşil (Referans)</span>
+                            </div>
+                            <div class="flex items-center justify-between gap-1" id="colorPalette"></div>
+                            <button id="rainbowModeBtn" class="mt-2 w-full py-1.5 px-2 rounded-lg text-[11px] font-semibold border border-slate-600/80 bg-gradient-to-r from-red-500/20 via-green-500/20 to-purple-500/20 hover:from-red-500/35 hover:to-purple-500/35 text-slate-100 transition flex items-center justify-center gap-1.5">
+                                <span>🌈</span> Beyaz Işık / Gökkuşağı Modu
+                            </button>
+                        </div>
+
+                        <!-- Özel Işın Kısayolları -->
+                        <div id="presetsSection">
+                            <label class="text-[11px] text-slate-400 block mb-1">Özel Işın Kısayolları</label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button id="presetParallel" class="py-1.5 px-1 text-[10px] font-medium rounded-lg bg-slate-700/70 hover:bg-slate-600 text-slate-200 transition">
+                                    Paralel Gönder
+                                </button>
+                                <button id="presetFocus" class="py-1.5 px-1 text-[10px] font-medium rounded-lg bg-slate-700/70 hover:bg-slate-600 text-slate-200 transition">
+                                    F'den Geçir
+                                </button>
+                                <button id="presetCenter" class="py-1.5 px-1 text-[10px] font-medium rounded-lg bg-slate-700/70 hover:bg-slate-600 text-slate-200 transition">
+                                    M/O'dan Geçir
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. Görünüm & Kılavuzlar -->
+                <section class="space-y-1.5 pt-2 border-t border-slate-800">
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">3. Görünüm & Kılavuzlar</h2>
+                    <label class="flex items-center justify-between cursor-pointer py-1">
+                        <span class="text-xs text-slate-300">Sanal Uzantıları Göster</span>
+                        <input type="checkbox" id="showVirtual" checked class="w-4 h-4 accent-sky-500 rounded">
+                    </label>
+                    <label class="flex items-center justify-between cursor-pointer py-1">
+                        <span class="text-xs text-slate-300">Normal Doğrusunu (M) Göster</span>
+                        <input type="checkbox" id="showNormal" checked class="w-4 h-4 accent-purple-500 rounded">
+                    </label>
+                    <label class="flex items-center justify-between cursor-pointer py-1">
+                        <span class="text-xs text-slate-300">Paralellik Okları (>>) & h</span>
+                        <input type="checkbox" id="showParallelMarks" checked class="w-4 h-4 accent-emerald-500 rounded">
+                    </label>
+                    <label class="flex items-center justify-between cursor-pointer py-1">
+                        <span class="text-xs text-slate-300">Cisim & Görüntü Okunu Göster</span>
+                        <input type="checkbox" id="showImageArrowSim" checked class="w-4 h-4 accent-amber-400 rounded">
+                    </label>
+                    <div class="pt-1 pb-1">
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="simObjHeightSlider" class="text-[11px] font-medium text-amber-300">Cisim Boyutu</label>
+                            <span id="simObjHeightValue" class="text-[11px] font-mono font-bold text-amber-300">55 px</span>
+                        </div>
+                        <input type="range" id="simObjHeightSlider" min="20" max="120" value="55" class="w-full">
+                    </div>
+                    <label class="flex items-center justify-between cursor-pointer py-1">
+                        <span class="text-xs text-slate-300">Izgarayı (Grid) Göster</span>
+                        <input type="checkbox" id="showGrid" checked class="w-4 h-4 accent-sky-500 rounded">
+                    </label>
+                </section>
+            </div>
+
+            <!-- GÜNLÜK HAYAT (2. SİMÜLASYON ALANI - Sadece Gözlemci Modu) -->
+            <div id="dailyTabContent" class="hidden space-y-3">
+                <!-- Optik Eleman Seçimi & Kullanım Alanı Notu -->
+                <div class="bg-slate-800/50 p-3 rounded-xl border border-slate-700/80 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sky-400">👁️ Gözlemci Simülasyonu</h2>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium">2. Alan</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button data-type="plane_mirror" class="el-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span> Düz Ayna
+                        </button>
+                        <button data-type="concave_mirror" class="el-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-sky-500 bg-sky-500/20 text-sky-300 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span> Çukur Ayna
+                        </button>
+                        <button data-type="convex_mirror" class="el-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-indigo-400 shrink-0"></span> Tümsek Ayna
+                        </button>
+                        <button data-type="convex_lens" class="el-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> İnce K. Mercek
+                        </button>
+                        <button data-type="concave_lens" class="el-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span> Kalın K. Mercek
+                        </button>
+                        <button data-type="plane_glass" class="el-btn px-2 py-1.5 rounded-lg text-[11px] font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-left transition flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span> Düz Cam Ortam
+                        </button>
+                    </div>
+
+                    <div id="dailyUsageNote" class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-[11px] text-slate-300 leading-relaxed">
+                        <strong class="text-sky-300 block mb-1">Kullanım Alanları (Çukur Ayna):</strong>
+                        Diş hekimi aynaları, makyaj/tıraş aynaları, güneş ocakları, araba farları ve el fenerleri.
+                    </div>
+
+                    <!-- Referans Odak (F) Ayarı (Günlük Hayat Sekmesi İçi) -->
+                    <div id="dailyFocalSection" class="pt-2 border-t border-slate-700/70 space-y-1">
+                        <div class="flex justify-between items-center">
+                            <label for="dailyFocalSlider" class="text-[11px] font-medium text-sky-300">Referans Odak (F - Yeşil)</label>
+                            <span id="dailyFocalValue" class="text-[11px] font-mono font-bold text-sky-400">150 px</span>
+                        </div>
+                        <input type="range" id="dailyFocalSlider" min="70" max="260" value="150" class="w-full">
+                        <div class="flex justify-between text-[10px] text-slate-500">
+                            <span>Yakın (70)</span>
+                            <span>M = 2F</span>
+                            <span>Uzak (260)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gözlemci Görüş Açısı (FOV) Ayarı -->
+                <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-700/80 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label for="dailyFovSlider" class="text-xs font-medium text-sky-300">Görüş Açısı (FOV)</label>
+                        <span id="dailyFovValue" class="text-xs font-mono font-bold text-sky-400">48°</span>
+                    </div>
+                    <input type="range" id="dailyFovSlider" min="6" max="90" value="48" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>Dar (6°)</span>
+                        <span>Normal (48°)</span>
+                        <span>Geniş (90°)</span>
+                    </div>
+                </div>
+
+                <!-- Cisim & Görüntü Kontrolü (Günlük Hayat) -->
+                <div class="bg-slate-800/60 p-3 rounded-xl border border-slate-700/80 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-semibold text-amber-300">Cisim & Görüntü</h3>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <span class="text-[11px] text-slate-300">Okla Göster</span>
+                            <input type="checkbox" id="showImageArrowDaily" checked class="w-4 h-4 accent-amber-400 rounded">
+                        </label>
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="dailyObjHeightSlider" class="text-[11px] font-medium text-amber-300">Cisim Boyutu</label>
+                            <span id="dailyObjHeightValue" class="text-[11px] font-mono font-bold text-amber-300">55 px</span>
+                        </div>
+                        <input type="range" id="dailyObjHeightSlider" min="20" max="120" value="55" class="w-full">
+                    </div>
+                    <p class="text-[10px] text-slate-400 leading-snug">
+                        Sarı <strong class="text-amber-300">Cisim</strong> okunu ve gözü ayrı ayrı sürükleyebilirsin. Sanal görüntüler aynanın arkasında kesikli <strong class="text-emerald-400">yeşil</strong>, gerçek görüntüler önünde <strong class="text-pink-400">pembe</strong> çizilir.
+                    </p>
+                </div>
+
+                <!-- Aynada Görüntü Oluşumu Aralıkları Rehberi -->
+                <div class="bg-slate-800/50 p-3 rounded-xl border border-slate-700/80 space-y-2 text-[11px]">
+                    <h3 class="text-xs font-bold text-slate-200">Aynada Görüntü Aralıkları</h3>
+                    <div class="space-y-1.5">
+                        <p class="font-semibold text-sky-300">Çukur Ayna:</p>
+                        <div class="flex justify-between text-slate-300"><span>T – F arası</span><span class="text-emerald-400 font-semibold">DÜZ • Sanal • Büyük</span></div>
+                        <div class="flex justify-between text-slate-300"><span>F (Odak)</span><span class="text-slate-400 font-semibold">Sonsuzda</span></div>
+                        <div class="flex justify-between text-slate-300"><span>F – M arası</span><span class="text-pink-400 font-semibold">TERS • Gerçek • Büyük</span></div>
+                        <div class="flex justify-between text-slate-300"><span>M (Merkez)</span><span class="text-pink-400 font-semibold">TERS • Gerçek • Eşit</span></div>
+                        <div class="flex justify-between text-slate-300"><span>M dışı (&gt;2F)</span><span class="text-pink-400 font-semibold">TERS • Gerçek • Küçük</span></div>
+                    </div>
+                    <div class="pt-1.5 border-t border-slate-700/70 space-y-1">
+                        <p class="font-semibold text-indigo-300">Tümsek Ayna:</p>
+                        <div class="flex justify-between text-slate-300"><span>Her zaman</span><span class="text-emerald-400 font-semibold">DÜZ • Sanal • Küçük</span></div>
+                    </div>
+                    <div class="pt-1.5 border-t border-slate-700/70 space-y-1">
+                        <p class="font-semibold text-slate-300">Düz Ayna:</p>
+                        <div class="flex justify-between text-slate-300"><span>Her zaman</span><span class="text-emerald-400 font-semibold">DÜZ • Sanal • Eşit</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Ana Canvas Alanı -->
+    <main class="flex-1 relative h-full w-full overflow-hidden">
+        <canvas id="simCanvas"></canvas>
+
+        <!-- Üst Sağ Anlık Kilit (Snap) Rozeti -->
+        <div id="snapBadge" class="hidden absolute top-3 right-3 px-3.5 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/60 text-rose-300 text-xs font-semibold backdrop-blur-md shadow-lg pointer-events-none flex items-center gap-2 transition-all">
+            <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
+            <span id="snapBadgeText">F Noktasına Kilitlendi</span>
+        </div>
+
+        <!-- Alt Bilgi Çubuğu -->
+        <div id="infoBar" class="absolute bottom-3 left-3 right-3 md:right-auto px-3.5 py-2 rounded-xl bg-slate-900/90 backdrop-blur-md border border-slate-700/80 text-[11px] text-slate-200 pointer-events-none flex flex-wrap items-center gap-x-3 gap-y-1 shadow-lg">
+            <span id="infoElement" class="font-bold text-sky-400">Çukur Ayna</span>
+            <span class="text-slate-600">|</span>
+            <span id="infoFocal">F = 150 px</span>
+            <span class="text-slate-600">|</span>
+            <span id="infoEffective">M = 300 px</span>
+            <span class="text-slate-600">|</span>
+            <span id="infoAngle" class="font-mono text-amber-300">θ_gelen = 0.0°</span>
+        </div>
+    </main>
+
+    <script>
+        // ============================================================
+        // GÖKKUŞAĞI RENKLERİ (KUTUSAYAMAM) & DİSPERSİYON KATSAYILARI
+        // ============================================================
+        const RAINBOW = [
+            { id: 'red',    name: 'Kırmızı',  hex: '#ef4444', fMult: 1.18, nOffset: -0.09, desc: 'En az kırılır' },
+            { id: 'orange', name: 'Turuncu',  hex: '#f97316', fMult: 1.12, nOffset: -0.06, desc: '' },
+            { id: 'yellow', name: 'Sarı',     hex: '#eab308', fMult: 1.06, nOffset: -0.03, desc: '' },
+            { id: 'green',  name: 'Yeşil',    hex: '#22c55e', fMult: 1.00, nOffset:  0.00, desc: 'Referans' },
+            { id: 'blue',   name: 'Mavi',     hex: '#3b82f6', fMult: 0.94, nOffset:  0.04, desc: '' },
+            { id: 'indigo', name: 'Lacivert', hex: '#4338ca', fMult: 0.88, nOffset:  0.08, desc: '' },
+            { id: 'violet', name: 'Mor',      hex: '#9333ea', fMult: 0.82, nOffset:  0.13, desc: 'En çok kırılır' }
+        ];
+
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Uygulama Durumu (State)
+        const state = {
+            theme: 'dark',
+            activeTab: 'sim',
+            elementType: 'concave_mirror',
+            focalLength: 150,
+            iorBase: 1.50,
+            elementXRatio: 0.65,
+            elementHeight: 300,
+            showVirtual: true,
+            showNormal: true,
+            showParallelMarks: true,
+            showGrid: true,
+            showImageArrow: true,
+            object: {
+                xOffset: -95, // Aynaya göre yatay mesafe (negatif = ön taraf)
+                h: 55
+            },
+            lights: [
+                {
+                    id: 1,
+                    x: 160,
+                    y: -85,
+                    angle: 0,
+                    colorIdx: 3, // Yeşil
+                    rainbowMode: false,
+                    type: 'ray',
+                    fovDeg: 48,
+                    snapState: null // null | 'F' | 'M' | 'AXIS'
+                }
+            ],
+            selectedLightId: 1,
+            nextLightId: 2,
+            dragTarget: null,
+            lastMetrics: { incAngleDeg: 0, refAngleDeg: 0, effF: 150, effN: 1.50 }
+        };
+
+        const themes = {
+            dark: {
+                bg: '#020617',
+                grid: 'rgba(148, 163, 184, 0.08)',
+                axis: '#64748b',
+                subtext: '#94a3b8',
+                element: '#38bdf8',
+                hatch: '#475569',
+                pointF: '#f43f5e',
+                pointM: '#a855f7',
+                pointO: '#38bdf8',
+                glassFill: 'rgba(56, 189, 248, 0.14)',
+                normalLine: 'rgba(168, 85, 247, 0.65)',
+                measureLine: 'rgba(52, 211, 153, 0.55)'
+            },
+            light: {
+                bg: '#f8fafc',
+                grid: 'rgba(100, 116, 139, 0.12)',
+                axis: '#64748b',
+                subtext: '#475569',
+                element: '#0284c7',
+                hatch: '#64748b',
+                pointF: '#e11d48',
+                pointM: '#7e22ce',
+                pointO: '#0284c7',
+                glassFill: 'rgba(2, 132, 199, 0.10)',
+                normalLine: 'rgba(126, 34, 206, 0.55)',
+                measureLine: 'rgba(5, 150, 105, 0.6)'
+            }
+        };
+
+        const elementNames = {
+            plane_mirror: 'Düz Ayna',
+            concave_mirror: 'Çukur Ayna (Küresel)',
+            convex_mirror: 'Tümsek Ayna (Küresel)',
+            convex_lens: 'İnce Kenarlı Mercek',
+            concave_lens: 'Kalın Kenarlı Mercek',
+            plane_glass: 'Düz Cam Ortam'
+        };
+
+        const usageNotes = {
+            plane_mirror: 'Ev ve banyo aynaları, periskoplar, projeksiyon cihazları ve mağaza giyinme kabinleri.',
+            concave_mirror: 'Diş hekimi aynaları, makyaj/tıraş aynaları, güneş ocakları, araba farları ve el fenerleri.',
+            convex_mirror: 'Araç yan aynaları, otopark çıkış/kavşak aynaları ve market güvenlik aynaları.',
+            convex_lens: 'Büyüteçler, hipermetrop gözlükleri, kamera objektifleri, mikroskoplar ve teleskoplar.',
+            concave_lens: 'Miyop gözlükleri ve kapı dürbünleri (geniş görüş açısı için).',
+            plane_glass: 'Pencere camları, akvaryum camları ve optik prizma/kırılma deneyleri.'
+        };
+
+        let width = 800, height = 600, dpr = 1;
+        function resize() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            dpr = window.devicePixelRatio || 1;
+            width = rect.width;
+            height = rect.height;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            state.elementHeight = Math.min(Math.max(height * 0.60, 240), 360);
+            draw();
+        }
+        window.addEventListener('resize', resize);
+
+        const getElementX = () => width * state.elementXRatio;
+        const getAxisY = () => height / 2;
+        const getSelectedLight = () => state.lights.find(l => l.id === state.selectedLightId) || null;
+
+        // ============================================================
+        // HASSAS MIKNATISLANMA (SNAP) NOKTALARI
+        // ============================================================
+        function getSnapPoints() {
+            const ex = getElementX();
+            const f = state.focalLength;
+            const t = state.elementType;
+            const pts = [];
+
+            if (t === 'concave_mirror') {
+                pts.push({ label: 'F', x: ex - f, y: 0, text: 'F Noktasına Kilitlendi (Odak)' });
+                pts.push({ label: 'M', x: ex - 2 * f, y: 0, text: 'M Noktasına Kilitlendi (Merkez)' });
+            } else if (t === 'convex_mirror') {
+                pts.push({ label: 'F', x: ex + f, y: 0, text: 'F Noktasına Kilitlendi (Sanal Odak)' });
+                pts.push({ label: 'M', x: ex + 2 * f, y: 0, text: 'M Noktasına Kilitlendi (Merkez)' });
+            } else if (t === 'convex_lens' || t === 'concave_lens') {
+                pts.push({ label: 'F', x: ex - f, y: 0, text: 'F Noktasına Kilitlendi (Odak)' });
+                pts.push({ label: 'M', x: ex - 2 * f, y: 0, text: '2F Noktasına Kilitlendi (Merkez)' });
+                pts.push({ label: 'F', x: ex + f, y: 0, text: 'F Noktasına Kilitlendi (Odak)' });
+                pts.push({ label: 'M', x: ex + 2 * f, y: 0, text: '2F Noktasına Kilitlendi (Merkez)' });
+            }
+            return pts;
+        }
+
+        // ============================================================
+        // ÇİZİM YARDIMCILARI
+        // ============================================================
+        function drawGrid(t) {
+            if (!state.showGrid) return;
+            const step = 40;
+            const ex = getElementX();
+            const ay = getAxisY();
+            ctx.strokeStyle = t.grid;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let x = ex % step; x < width; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+            for (let y = ay % step; y < height; y += step) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+            ctx.stroke();
+        }
+
+        function drawPrincipalAxis(t) {
+            const ay = getAxisY();
+            ctx.save();
+            ctx.strokeStyle = t.axis;
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(0, ay);
+            ctx.lineTo(width, ay);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = t.subtext;
+            ctx.font = '600 11px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('Asal Eksen', 14, ay - 9);
+        }
+
+        function drawPointMarker(x, y, label, color, sub = '') {
+            const t = themes[state.theme];
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = t.bg;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = color;
+            ctx.font = '700 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, x, y + 20);
+            if (sub) {
+                ctx.fillStyle = t.subtext;
+                ctx.font = '500 10px Inter, sans-serif';
+                ctx.fillText(sub, x, y + 32);
+            }
+            ctx.restore();
+        }
+
+        function drawHatchMarks(points, side, t) {
+            ctx.save();
+            ctx.strokeStyle = t.hatch;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let i = 0; i < points.length; i++) {
+                const p = points[i];
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x + side * 9, p.y - 7);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function getMirrorGeometry() {
+            const ex = getElementX();
+            const ay = getAxisY();
+            const f = state.focalLength;
+            const R = 2 * f;
+            const maxHalfH = Math.min(state.elementHeight / 2, R * 0.85);
+            const maxAngle = Math.asin(maxHalfH / R);
+            const cx = state.elementType === 'concave_mirror' ? ex - R : ex + R;
+            return { ex, ay, f, R, cx, cy: ay, maxHalfH, maxAngle };
+        }
+
+        function drawOpticalElement(t) {
+            const ex = getElementX();
+            const ay = getAxisY();
+            const halfH = state.elementHeight / 2;
+            const f = state.focalLength;
+            const type = state.elementType;
+
+            ctx.save();
+            if (type === 'plane_mirror') {
+                ctx.strokeStyle = t.element;
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(ex, ay - halfH);
+                ctx.lineTo(ex, ay + halfH);
+                ctx.stroke();
+                const pts = [];
+                for (let y = ay - halfH + 8; y <= ay + halfH - 4; y += 12) pts.push({ x: ex, y });
+                drawHatchMarks(pts, 1, t);
+                drawPointMarker(ex, ay, 'O', t.pointO);
+            }
+            else if (type === 'concave_mirror') {
+                const g = getMirrorGeometry();
+                ctx.strokeStyle = t.element;
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(g.cx, g.cy, g.R, -g.maxAngle, g.maxAngle);
+                ctx.stroke();
+
+                const pts = [];
+                for (let a = -g.maxAngle + 0.04; a < g.maxAngle - 0.02; a += (2 * g.maxAngle) / 22) {
+                    pts.push({ x: g.cx + g.R * Math.cos(a), y: g.cy + g.R * Math.sin(a) });
+                }
+                drawHatchMarks(pts, 1, t);
+                drawPointMarker(g.ex, g.ay, 'T', t.pointO);
+                drawPointMarker(g.ex - g.f, g.ay, 'F', t.pointF, 'Odak');
+                drawPointMarker(g.cx, g.cy, 'M', t.pointM, 'Merkez (2F)');
+            }
+            else if (type === 'convex_mirror') {
+                const g = getMirrorGeometry();
+                ctx.strokeStyle = t.element;
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(g.cx, g.cy, g.R, Math.PI - g.maxAngle, Math.PI + g.maxAngle);
+                ctx.stroke();
+
+                const pts = [];
+                for (let a = Math.PI - g.maxAngle + 0.04; a < Math.PI + g.maxAngle - 0.02; a += (2 * g.maxAngle) / 22) {
+                    pts.push({ x: g.cx + g.R * Math.cos(a), y: g.cy + g.R * Math.sin(a) });
+                }
+                drawHatchMarks(pts, 1, t);
+                drawPointMarker(g.ex, g.ay, 'T', t.pointO);
+                drawPointMarker(g.ex + g.f, g.ay, 'F', t.pointF, 'Sanal Odak');
+                drawPointMarker(g.cx, g.cy, 'M', t.pointM, 'Merkez (2F)');
+            }
+            else if (type === 'convex_lens') {
+                const bulge = 26;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(ex, ay - halfH);
+                ctx.quadraticCurveTo(ex + bulge * 1.4, ay, ex, ay + halfH);
+                ctx.quadraticCurveTo(ex - bulge * 1.4, ay, ex, ay - halfH);
+                ctx.closePath();
+
+                ctx.fillStyle = t.glassFill;
+                ctx.fill();
+                ctx.strokeStyle = t.element;
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.strokeStyle = t.element;
+                ctx.globalAlpha = 0.35;
+                ctx.lineWidth = 1.2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(ex, ay - halfH);
+                ctx.lineTo(ex, ay + halfH);
+                ctx.stroke();
+                ctx.restore();
+
+                drawPointMarker(ex, ay, 'O', t.pointO);
+                drawPointMarker(ex - f, ay, 'F', t.pointF);
+                drawPointMarker(ex - 2 * f, ay, '2F', t.pointM);
+                drawPointMarker(ex + f, ay, 'F', t.pointF);
+                drawPointMarker(ex + 2 * f, ay, '2F', t.pointM);
+            }
+            else if (type === 'concave_lens') {
+                const edgeHalfW = 22;
+                const waistHalfW = 6;
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(ex - edgeHalfW, ay - halfH);
+                ctx.lineTo(ex + edgeHalfW, ay - halfH);
+                ctx.quadraticCurveTo(ex + waistHalfW, ay, ex + edgeHalfW, ay + halfH);
+                ctx.lineTo(ex - edgeHalfW, ay + halfH);
+                ctx.quadraticCurveTo(ex - waistHalfW, ay, ex - edgeHalfW, ay - halfH);
+                ctx.closePath();
+
+                ctx.fillStyle = t.glassFill;
+                ctx.fill();
+                ctx.strokeStyle = t.element;
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.strokeStyle = t.element;
+                ctx.globalAlpha = 0.35;
+                ctx.lineWidth = 1.2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(ex, ay - halfH);
+                ctx.lineTo(ex, ay + halfH);
+                ctx.stroke();
+                ctx.restore();
+
+                drawPointMarker(ex, ay, 'O', t.pointO);
+                drawPointMarker(ex - f, ay, 'F', t.pointF);
+                drawPointMarker(ex - 2 * f, ay, '2F', t.pointM);
+                drawPointMarker(ex + f, ay, 'F', t.pointF);
+                drawPointMarker(ex + 2 * f, ay, '2F', t.pointM);
+            }
+            else if (type === 'plane_glass') {
+                const slabW = 100;
+                ctx.fillStyle = t.glassFill;
+                ctx.strokeStyle = t.element;
+                ctx.lineWidth = 2;
+                ctx.fillRect(ex - slabW / 2, ay - halfH, slabW, halfH * 2);
+                ctx.strokeRect(ex - slabW / 2, ay - halfH, slabW, halfH * 2);
+                ctx.fillStyle = t.subtext;
+                ctx.font = '600 11px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`Cam (n₀ = ${state.iorBase.toFixed(2)})`, ex, ay - halfH - 10);
+            }
+            ctx.restore();
+        }
+
+        // ============================================================
+        // CİSİM & GÖRÜNTÜ OKU ÇİZİMİ
+        // ============================================================
+        function drawArrow(x, baseY, tipY, color, label, isDashed = false) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 3;
+            if (isDashed) ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(x, baseY);
+            ctx.lineTo(x, tipY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const dir = tipY < baseY ? -1 : 1;
+            ctx.beginPath();
+            ctx.moveTo(x, tipY);
+            ctx.lineTo(x - 6, tipY - dir * 10);
+            ctx.lineTo(x + 6, tipY - dir * 10);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.font = '700 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(label, x, tipY + dir * 14);
+            ctx.restore();
+        }
+
+        function drawObjectAndImage() {
+            if (!state.showImageArrow) return;
+            const type = state.elementType;
+            if (type !== 'plane_mirror' && type !== 'concave_mirror' && type !== 'convex_mirror') return;
+
+            const ex = getElementX();
+            const ay = getAxisY();
+            const objX = ex + state.object.xOffset;
+            const dObj = Math.max(12, ex - objX);
+            const objH = state.object.h;
+
+            // Sarı Cisim Oku (Sürüklenebilir)
+            drawArrow(objX, ay, ay - objH, '#facc15', 'Cisim', false);
+
+            // Görüntü Hesabı
+            if (type === 'plane_mirror') {
+                const imgX = ex + dObj;
+                drawArrow(imgX, ay, ay - objH, '#34d399', 'Görüntü (Düz • 1.0x)', true);
+                return;
+            }
+
+            const fSigned = type === 'concave_mirror' ? state.focalLength : -state.focalLength;
+            const denom = (1 / fSigned) - (1 / dObj);
+            if (Math.abs(denom) < 0.0008) {
+                ctx.save();
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '600 11px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Görüntü Sonsuzda (Cisim F üzerinde)', objX, ay + 24);
+                ctx.restore();
+                return;
+            }
+
+            const dImg = 1 / denom; // Pozitif: aynanın önünde (gerçek), Negatif: aynanın arkasında (sanal)
+            const mag = -dImg / dObj;
+            const imgH = objH * mag;
+            const clampedImgH = Math.max(-220, Math.min(220, imgH));
+            const imgX = ex - dImg;
+            const isVirtual = dImg < 0;
+            const orientLabel = mag >= 0 ? 'Düz' : 'Ters';
+            const absMag = Math.abs(mag).toFixed(2);
+            const label = `Görüntü (${orientLabel} • ${absMag}x)`;
+
+            drawArrow(imgX, ay, ay - clampedImgH, isVirtual ? '#34d399' : '#f472b6', label, isVirtual);
+        }
+
+        // ============================================================
+        // FİZİK MOTORU & BELİRGİN PARALELLİK (>>) GÖSTERGESİ
+        // ============================================================
+        function drawSegment(x1, y1, x2, y2, color, isVirtual = false, lineWidth = 2.2) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.lineCap = 'round';
+            if (isVirtual) {
+                ctx.setLineDash([6, 6]);
+                ctx.globalAlpha = 0.6;
+            } else if (state.theme === 'dark') {
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 7;
+            }
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawParallelIndicator(x1, y1, x2, y2, color, t) {
+            if (!state.showParallelMarks) return;
+            const ay = getAxisY();
+            if (Math.abs(y2 - y1) < 2.2 && Math.abs(y1 - ay) > 14 && Math.abs(x2 - x1) > 45) {
+                const mx = (x1 + x2) / 2;
+                const dir = x2 >= x1 ? 1 : -1;
+
+                ctx.save();
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 2;
+                for (const off of [-5, 4]) {
+                    const ax = mx + off * dir;
+                    ctx.beginPath();
+                    ctx.moveTo(ax - 5 * dir, y1 - 5);
+                    ctx.lineTo(ax, y1);
+                    ctx.lineTo(ax - 5 * dir, y1 + 5);
+                    ctx.stroke();
+                }
+
+                const measX = mx + 24 * dir;
+                const clampedX = Math.max(24, Math.min(width - 24, measX));
+                ctx.strokeStyle = t.measureLine;
+                ctx.lineWidth = 1.2;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(clampedX, y1);
+                ctx.lineTo(clampedX, ay);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                const hVal = Math.abs(Math.round(y1 - ay));
+                ctx.fillStyle = '#10b981';
+                ctx.font = '700 10px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(`h=${hVal}`, clampedX + 4, (y1 + ay) / 2 + 3);
+                ctx.restore();
+            }
+        }
+
+        function drawNormalLine(px, py, nx, ny, t) {
+            if (!state.showNormal) return;
+            const len = 140;
+            ctx.save();
+            ctx.strokeStyle = t.normalLine;
+            ctx.lineWidth = 1.3;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(px - nx * len, py - ny * len);
+            ctx.lineTo(px + nx * len, py + ny * len);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawArrowOnSegment(x1, y1, x2, y2, color) {
+            const mx = (x1 + x2) / 2;
+            const my = (y1 + y2) / 2;
+            const ang = Math.atan2(y2 - y1, x2 - x1);
+            const sz = 5.5;
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.translate(mx, my);
+            ctx.rotate(ang);
+            ctx.beginPath();
+            ctx.moveTo(sz, 0);
+            ctx.lineTo(-sz, -sz * 0.65);
+            ctx.lineTo(-sz, sz * 0.65);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function intersectRayCircle(ox, oy, dx, dy, cx, cy, R) {
+            const fx = ox - cx;
+            const fy = oy - cy;
+            const a = dx * dx + dy * dy;
+            const b = 2 * (fx * dx + fy * dy);
+            const c = fx * fx + fy * fy - R * R;
+            const disc = b * b - 4 * a * c;
+            if (disc < 0) return null;
+            const sqrtD = Math.sqrt(disc);
+            return [(-b - sqrtD) / (2 * a), (-b + sqrtD) / (2 * a)];
+        }
+
+        function traceSingleRay(ox, oy, dx, dy, color, cObj, t, options = {}) {
+            const ex = getElementX();
+            const ay = getAxisY();
+            const halfH = state.elementHeight / 2;
+            const type = state.elementType;
+            const far = Math.max(width, height) * 1.8;
+            const isObserver = !!options.isObserver;
+
+            const inColor = isObserver ? 'rgba(239, 68, 68, 0.55)' : color;
+            const outColor = isObserver ? 'rgba(34, 197, 94, 0.55)' : color;
+            const lw = isObserver ? 1.2 : 2.2;
+
+            const drawMiss = () => {
+                if (!isObserver) {
+                    drawSegment(ox, oy, ox + dx * far, oy + dy * far, inColor, false, lw);
+                }
+                return { hit: false, x1: ox, y1: oy, x2: ox + dx * far, y2: oy + dy * far };
+            };
+
+            if (type === 'plane_mirror') {
+                if (Math.abs(dx) < 1e-6) return drawMiss();
+                const hitT = (ex - ox) / dx;
+                if (hitT <= 0.5) return drawMiss();
+                const py = oy + dy * hitT;
+                if (Math.abs(py - ay) > halfH) return drawMiss();
+
+                const incDeg = Math.abs(Math.atan2(dy, Math.abs(dx)) * (180 / Math.PI));
+                if (!options.silentMetrics) {
+                    state.lastMetrics.incAngleDeg = incDeg;
+                    state.lastMetrics.refAngleDeg = incDeg;
+                }
+
+                const rdx = -dx, rdy = dy;
+                const endX = ex + rdx * far, endY = py + rdy * far;
+                if (!isObserver) {
+                    drawSegment(ox, oy, ex, py, inColor, false, lw);
+                    drawArrowOnSegment(ox, oy, ex, py, inColor);
+                    drawParallelIndicator(ox, oy, ex, py, inColor, t);
+                    drawNormalLine(ex, py, -1, 0, t);
+                    drawSegment(ex, py, endX, endY, outColor, false, lw);
+                    drawArrowOnSegment(ex, py, endX, endY, outColor);
+                    drawParallelIndicator(ex, py, endX, endY, outColor, t);
+                    if (state.showVirtual) {
+                        drawSegment(ex, py, ex - rdx * far * 0.5, py - rdy * far * 0.5, outColor, true, 1.5);
+                    }
+                }
+                return { hit: true, px: ex, py, x1: ox, y1: oy, endX, endY, rdx, rdy };
+            }
+
+            if (type === 'concave_mirror' || type === 'convex_mirror') {
+                const g = getMirrorGeometry();
+                const ts = intersectRayCircle(ox, oy, dx, dy, g.cx, g.cy, g.R);
+                if (!ts) return drawMiss();
+
+                let hitT = null;
+                for (const cand of ts.sort((a, b) => a - b)) {
+                    if (cand <= 1) continue;
+                    const px = ox + dx * cand;
+                    const py = oy + dy * cand;
+                    const ang = Math.atan2(py - g.cy, px - g.cx);
+                    if (type === 'concave_mirror') {
+                        if (Math.abs(ang) <= g.maxAngle + 0.02) { hitT = cand; break; }
+                    } else {
+                        const rel = Math.abs(Math.abs(ang) - Math.PI);
+                        if (rel <= g.maxAngle + 0.02) { hitT = cand; break; }
+                    }
+                }
+                if (hitT === null) return drawMiss();
+
+                const px = ox + dx * hitT;
+                const py = oy + dy * hitT;
+
+                let nx = (px - g.cx) / g.R;
+                let ny = (py - g.cy) / g.R;
+                if (dx * nx + dy * ny > 0) { nx = -nx; ny = -ny; }
+
+                const dot = dx * nx + dy * ny;
+                const rdx_vec = dx - 2 * dot * nx;
+                const rdy_vec = dy - 2 * dot * ny;
+
+                const incDeg = Math.acos(Math.max(-1, Math.min(1, Math.abs(dot)))) * (180 / Math.PI);
+                if (!options.silentMetrics) {
+                    state.lastMetrics.incAngleDeg = incDeg;
+                    state.lastMetrics.refAngleDeg = incDeg;
+                }
+
+                // Özel ışın kuralı: yalnızca ışın modunda paralel/F, gözlemci modunda ise sadece gözlemcinin kendisi F'de ise paralel
+                let rdx = rdx_vec, rdy = rdy_vec;
+                if (options.observerAtF && type === 'concave_mirror') {
+                    rdx = -1; rdy = 0;
+                } else if (!isObserver) {
+                    const isParallel = Math.abs(dy) < 0.015;
+                    const fx = type === 'concave_mirror' ? g.ex - g.f : g.ex + g.f;
+                    const tToF = Math.abs(dx) > 1e-4 ? (fx - ox) / dx : -1;
+                    const distToF = tToF > 0 ? Math.abs(oy + dy * tToF - ay) : Infinity;
+
+                    if (isParallel) {
+                        const vx = fx - px, vy = ay - py;
+                        const vLen = Math.hypot(vx, vy) || 1;
+                        if (type === 'concave_mirror') {
+                            rdx = vx / vLen; rdy = vy / vLen;
+                        } else {
+                            rdx = -vx / vLen; rdy = -vy / vLen;
+                        }
+                    } else if (type === 'concave_mirror' && distToF <= 6) {
+                        rdx = -1; rdy = 0;
+                    }
+                }
+
+                const endX = px + rdx * far;
+                const endY = py + rdy * far;
+                if (!isObserver) {
+                    drawSegment(ox, oy, px, py, inColor, false, lw);
+                    drawArrowOnSegment(ox, oy, px, py, inColor);
+                    drawParallelIndicator(ox, oy, px, py, inColor, t);
+                    drawNormalLine(px, py, nx, ny, t);
+                    drawSegment(px, py, endX, endY, outColor, false, lw);
+                    drawArrowOnSegment(px, py, endX, endY, outColor);
+                    drawParallelIndicator(px, py, endX, endY, outColor, t);
+                    if (state.showVirtual && (type === 'convex_mirror' || (type === 'concave_mirror' && px < ox))) {
+                        drawSegment(px, py, px - rdx * far * 0.5, py - rdy * far * 0.5, outColor, true, 1.5);
+                    }
+                }
+                return { hit: true, px, py, x1: ox, y1: oy, endX, endY, rdx, rdy };
+            }
+
+            if (type === 'convex_lens' || type === 'concave_lens') {
+                if (Math.abs(dx) < 1e-6) return drawMiss();
+                const hitT = (ex - ox) / dx;
+                if (hitT <= 0.5) return drawMiss();
+                const py = oy + dy * hitT;
+                if (Math.abs(py - ay) > halfH) return drawMiss();
+
+                const dirSign = dx >= 0 ? 1 : -1;
+                const effF = state.focalLength * cObj.fMult;
+                const mIn = dy / dx;
+                const yRel = py - ay;
+                const mOut = type === 'convex_lens'
+                    ? mIn - (yRel / effF) * dirSign
+                    : mIn + (yRel / effF) * dirSign;
+
+                const outLen = Math.hypot(1, mOut);
+                const rdx = dirSign / outLen;
+                const rdy = (mOut * dirSign) / outLen;
+
+                if (!options.silentMetrics) {
+                    state.lastMetrics.effF = effF;
+                    state.lastMetrics.incAngleDeg = Math.abs(Math.atan(mIn) * (180 / Math.PI));
+                    state.lastMetrics.refAngleDeg = Math.abs(Math.atan(mOut) * (180 / Math.PI));
+                }
+
+                const endX = ex + rdx * far;
+                const endY = py + rdy * far;
+                if (!isObserver) {
+                    drawSegment(ox, oy, ex, py, inColor, false, lw);
+                    drawArrowOnSegment(ox, oy, ex, py, inColor);
+                    drawParallelIndicator(ox, oy, ex, py, inColor, t);
+                    drawSegment(ex, py, endX, endY, outColor, false, lw);
+                    drawArrowOnSegment(ex, py, endX, endY, outColor);
+                    drawParallelIndicator(ex, py, endX, endY, outColor, t);
+                    if (state.showVirtual && type === 'concave_lens') {
+                        drawSegment(ex, py, ex - rdx * far * 0.5, py - rdy * far * 0.5, outColor, true, 1.5);
+                    }
+                }
+                return { hit: true, px: ex, py, x1: ox, y1: oy, endX, endY, rdx, rdy };
+            }
+
+            if (type === 'plane_glass') {
+                const slabW = 100;
+                const leftX = ex - slabW / 2;
+                const rightX = ex + slabW / 2;
+                const effN = Math.max(1.05, state.iorBase + cObj.nOffset);
+                if (!options.silentMetrics) state.lastMetrics.effN = effN;
+
+                if (Math.abs(dx) < 1e-6) return drawMiss();
+                const enterX = dx > 0 ? leftX : rightX;
+                const exitX = dx > 0 ? rightX : leftX;
+                const hitT1 = (enterX - ox) / dx;
+                if (hitT1 <= 0.5) return drawMiss();
+                const y1 = oy + dy * hitT1;
+                if (Math.abs(y1 - ay) > halfH) return drawMiss();
+
+                const theta1 = Math.atan2(dy, Math.abs(dx));
+                const sinTheta2 = Math.sin(theta1) / effN;
+                const theta2 = Math.asin(Math.max(-1, Math.min(1, sinTheta2)));
+                if (!options.silentMetrics) {
+                    state.lastMetrics.incAngleDeg = Math.abs(theta1 * (180 / Math.PI));
+                    state.lastMetrics.refAngleDeg = Math.abs(theta2 * (180 / Math.PI));
+                }
+
+                const dirSign = dx >= 0 ? 1 : -1;
+                const y2 = y1 + Math.tan(theta2) * slabW;
+                const endX = exitX + dx * far;
+                const endY = y2 + dy * far;
+                if (!isObserver) {
+                    drawSegment(ox, oy, enterX, y1, inColor, false, lw);
+                    drawArrowOnSegment(ox, oy, enterX, y1, inColor);
+                    drawNormalLine(enterX, y1, -dirSign, 0, t);
+                    drawSegment(enterX, y1, exitX, y2, outColor, false, lw);
+                    drawSegment(exitX, y2, endX, endY, outColor, false, lw);
+                    drawArrowOnSegment(exitX, y2, endX, endY, outColor);
+                }
+                return { hit: true, px: enterX, py: y1, x1: ox, y1: oy, endX, endY, rdx: dx, rdy: dy };
+            }
+
+            return drawMiss();
+        }
+
+        function drawObserverHandle(l, ly) {
+            ctx.save();
+            ctx.translate(l.x, ly);
+            ctx.rotate(l.angle);
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-12, -9);
+            ctx.quadraticCurveTo(0, -14, 12, 0);
+            ctx.quadraticCurveTo(0, 14, -12, 9);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(3, 0, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#020617';
+            ctx.beginPath();
+            ctx.arc(4.5, 0, 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawLightSource(l, t) {
+            const ay = getAxisY();
+            const ly = ay + l.y;
+            const dx = Math.cos(l.angle);
+            const dy = Math.sin(l.angle);
+            const colors = l.rainbowMode ? RAINBOW : [RAINBOW[l.colorIdx]];
+
+            if (l.type === 'observer') {
+                const spread = ((l.fovDeg || 48) / 2) * (Math.PI / 180);
+                const steps = 60; // Akıcı kavis takibi için yüksek örnekleme
+                const observerAtF = l.snapState === 'F' && state.elementType === 'concave_mirror';
+                const samples = [];
+
+                for (let i = 0; i <= steps; i++) {
+                    const a = l.angle - spread + (2 * spread * i) / steps;
+                    const r = traceSingleRay(
+                        l.x, ly,
+                        Math.cos(a), Math.sin(a),
+                        '#ef4444', RAINBOW[3], t,
+                        { isObserver: true, observerAtF, silentMetrics: i !== Math.floor(steps / 2) }
+                    );
+                    samples.push(r);
+                }
+
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+
+                // 1. Gelen Görüş Alanı (Şeffaf Kırmızı)
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+                ctx.beginPath();
+                ctx.moveTo(l.x, ly);
+                for (const r of samples) {
+                    ctx.lineTo(r.hit ? r.px : r.x2, r.hit ? r.py : r.y2);
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                // 2. Yansıyan / Kırılan Görüş Alanı (Şeffaf Yeşil - Çakışan yerler sarı görünür)
+                ctx.fillStyle = 'rgba(34, 197, 94, 0.25)';
+                for (let i = 0; i < steps; i++) {
+                    const a = samples[i];
+                    const b = samples[i + 1];
+                    if (a.hit && b.hit) {
+                        ctx.beginPath();
+                        ctx.moveTo(a.px, a.py);
+                        ctx.lineTo(a.endX, a.endY);
+                        ctx.lineTo(b.endX, b.endY);
+                        ctx.lineTo(b.px, b.py);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                }
+                ctx.restore();
+
+                // 3. Aynanın arkasında kesikli sanal uzantılar
+                if (state.showVirtual && (state.elementType === 'plane_mirror' || state.elementType === 'concave_mirror' || state.elementType === 'convex_mirror' || state.elementType === 'concave_lens')) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(52, 211, 153, 0.50)';
+                    ctx.lineWidth = 1.2;
+                    ctx.setLineDash([5, 5]);
+                    const extLen = Math.max(width, height) * 0.7;
+                    for (let i = 0; i <= steps; i += 10) {
+                        const s = samples[i];
+                        if (s.hit && typeof s.rdx === 'number') {
+                            ctx.beginPath();
+                            ctx.moveTo(s.px, s.py);
+                            ctx.lineTo(s.px - s.rdx * extLen, s.py - s.rdy * extLen);
+                            ctx.stroke();
+                        }
+                    }
+                    ctx.restore();
+                }
+
+                // 4. Keskin Dış Sınır Çizgileri
+                const first = samples[0];
+                const last = samples[samples.length - 1];
+                ctx.save();
+                ctx.lineWidth = 1.4;
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.65)';
+                ctx.beginPath();
+                ctx.moveTo(l.x, ly);
+                ctx.lineTo(first.hit ? first.px : first.x2, first.hit ? first.py : first.y2);
+                ctx.moveTo(l.x, ly);
+                ctx.lineTo(last.hit ? last.px : last.x2, last.hit ? last.py : last.y2);
+                ctx.stroke();
+
+                const hitSamples = samples.filter(s => s.hit);
+                if (hitSamples.length >= 2) {
+                    const hFirst = hitSamples[0];
+                    const hLast = hitSamples[hitSamples.length - 1];
+                    ctx.strokeStyle = 'rgba(34, 197, 94, 0.75)';
+                    ctx.beginPath();
+                    ctx.moveTo(hFirst.px, hFirst.py);
+                    ctx.lineTo(hFirst.endX, hFirst.endY);
+                    ctx.moveTo(hLast.px, hLast.py);
+                    ctx.lineTo(hLast.endX, hLast.endY);
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                drawObserverHandle(l, ly);
+            } else if (l.type === 'ray') {
+                colors.forEach((cObj, i) => {
+                    traceSingleRay(l.x, ly, dx, dy, cObj.hex, cObj, t, { silentMetrics: i > 0 });
+                });
+            } else if (l.type === 'parallel') {
+                const nx = -dy, ny = dx;
+                [-36, 0, 36].forEach((off, idx) => {
+                    colors.forEach((cObj, ci) => {
+                        traceSingleRay(l.x + nx * off, ly + ny * off, dx, dy, cObj.hex, cObj, t, { silentMetrics: idx !== 1 || ci > 0 });
+                    });
+                });
+            } else if (l.type === 'point') {
+                const count = 9;
+                const spread = Math.PI * 0.65;
+                for (let i = 0; i < count; i++) {
+                    const a = l.angle - spread / 2 + (spread * i) / (count - 1);
+                    colors.forEach((cObj, ci) => {
+                        traceSingleRay(l.x, ly, Math.cos(a), Math.sin(a), cObj.hex, cObj, t, { silentMetrics: i !== 4 || ci > 0 });
+                    });
+                }
+            }
+
+            // Seçili kaynak ve yön tutamacı
+            const isSelected = l.id === state.selectedLightId;
+            if (l.type !== 'observer') {
+                ctx.save();
+                ctx.fillStyle = l.rainbowMode ? '#f8fafc' : RAINBOW[l.colorIdx].hex;
+                ctx.beginPath();
+                ctx.arc(l.x, ly, isSelected ? 8 : 6.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = isSelected ? '#ffffff' : t.bg;
+                ctx.lineWidth = isSelected ? 2.5 : 1.5;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            const hx = l.x + Math.cos(l.angle) * 36;
+            const hy = ly + Math.sin(l.angle) * 36;
+            ctx.save();
+            ctx.strokeStyle = isSelected ? 'rgba(248, 250, 252, 0.7)' : 'rgba(148, 163, 184, 0.4)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(l.x, ly);
+            ctx.lineTo(hx, hy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = isSelected ? '#38bdf8' : '#64748b';
+            ctx.beginPath();
+            ctx.arc(hx, hy, isSelected ? 6 : 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = t.bg;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function updateSnapBadge() {
+            const badge = document.getElementById('snapBadge');
+            const badgeText = document.getElementById('snapBadgeText');
+            if (!badge || !badgeText) return;
+
+            const l = getSelectedLight();
+            if (!l || !l.snapState) {
+                badge.classList.add('hidden');
+                badgeText.textContent = '';
+                return;
+            }
+            if (l.snapState === 'F') {
+                badgeText.textContent = 'F Noktasına Kilitlendi (Odak)';
+            } else if (l.snapState === 'M') {
+                badgeText.textContent = 'M Noktasına Kilitlendi (Merkez)';
+            } else if (l.snapState === 'AXIS') {
+                badgeText.textContent = 'Asal Eksene Kilitlendi';
+            } else {
+                badgeText.textContent = l.snapState;
+            }
+            badge.classList.remove('hidden');
+        }
+
+        function updateInfoBar() {
+            const type = state.elementType;
+            document.getElementById('infoElement').textContent = elementNames[type];
+
+            if (type === 'plane_glass') {
+                document.getElementById('infoFocal').textContent = `n₀ = ${state.iorBase.toFixed(2)}`;
+                document.getElementById('infoEffective').textContent = `n_renk = ${state.lastMetrics.effN.toFixed(2)}`;
+                document.getElementById('infoAngle').textContent = `θ₁ = ${state.lastMetrics.incAngleDeg.toFixed(1)}° | θ₂ = ${state.lastMetrics.refAngleDeg.toFixed(1)}°`;
+            } else if (type === 'plane_mirror') {
+                document.getElementById('infoFocal').textContent = 'F = ∞';
+                document.getElementById('infoEffective').textContent = 'Düz Yansıma';
+                document.getElementById('infoAngle').textContent = `θ_gelen = θ_yansıyan = ${state.lastMetrics.incAngleDeg.toFixed(1)}°`;
+            } else {
+                const l = getSelectedLight();
+                const effF = (type === 'convex_lens' || type === 'concave_lens') && l
+                    ? state.focalLength * RAINBOW[l.colorIdx].fMult
+                    : state.focalLength;
+                document.getElementById('infoFocal').textContent = `F = ${state.focalLength} px`;
+                document.getElementById('infoEffective').textContent = type.includes('lens')
+                    ? `F_renk = ${effF.toFixed(1)} px`
+                    : `M = ${2 * state.focalLength} px`;
+                document.getElementById('infoAngle').textContent = `θ_gelen = ${state.lastMetrics.incAngleDeg.toFixed(1)}° → ${state.lastMetrics.refAngleDeg.toFixed(1)}°`;
+            }
+            updateSnapBadge();
+        }
+
+        function draw() {
+            const t = themes[state.theme];
+            ctx.fillStyle = t.bg;
+            ctx.fillRect(0, 0, width, height);
+
+            drawGrid(t);
+            drawPrincipalAxis(t);
+            drawOpticalElement(t);
+            drawObjectAndImage();
+
+            for (const light of state.lights) {
+                drawLightSource(light, t);
+            }
+            updateInfoBar();
+        }
+
+        // ============================================================
+        // ETKİLEŞİM: HASSAS SNAP (F, M), 30° EKSEN KİLİDİ & ÖN SINIR
+        // ============================================================
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function onPointerDown(e) {
+            const pos = getPointerPos(e);
+            const ay = getAxisY();
+            const ex = getElementX();
+
+            // 1. Cisim oku sürükleme kontrolü
+            if (state.showImageArrow && (state.elementType === 'plane_mirror' || state.elementType === 'concave_mirror' || state.elementType === 'convex_mirror')) {
+                const objX = ex + state.object.xOffset;
+                if (Math.abs(pos.x - objX) <= 14 && pos.y >= ay - state.object.h - 16 && pos.y <= ay + 12) {
+                    state.dragTarget = { kind: 'object' };
+                    return;
+                }
+            }
+
+            // 2. Işık kaynağı / gözlemci kontrolü
+            for (let i = state.lights.length - 1; i >= 0; i--) {
+                const l = state.lights[i];
+                const ly = ay + l.y;
+                const hx = l.x + Math.cos(l.angle) * 36;
+                const hy = ly + Math.sin(l.angle) * 36;
+
+                if (Math.hypot(pos.x - hx, pos.y - hy) <= 16) {
+                    state.selectedLightId = l.id;
+                    state.dragTarget = { kind: 'light_angle', id: l.id };
+                    syncSelectedLightUI();
+                    draw();
+                    return;
+                }
+                if (Math.hypot(pos.x - l.x, pos.y - ly) <= 18) {
+                    state.selectedLightId = l.id;
+                    state.dragTarget = {
+                        kind: 'light_pos',
+                        id: l.id,
+                        startX: pos.x,
+                        startY: pos.y,
+                        startedOnAxis: Math.abs(l.y) < 1
+                    };
+                    syncSelectedLightUI();
+                    draw();
+                    return;
+                }
+            }
+
+            // 3. Optik eleman sürükleme
+            if (Math.abs(pos.x - ex) <= 24 && Math.abs(pos.y - ay) <= state.elementHeight / 2) {
+                state.dragTarget = { kind: 'element' };
+            }
+        }
+
+        function onPointerMove(e) {
+            if (!state.dragTarget) return;
+            e.preventDefault();
+            const pos = getPointerPos(e);
+            const ay = getAxisY();
+            const ex = getElementX();
+
+            if (state.dragTarget.kind === 'object') {
+                const clampedX = Math.max(20, Math.min(ex - 16, pos.x));
+                state.object.xOffset = clampedX - ex;
+                draw();
+                return;
+            }
+
+            if (state.dragTarget.kind === 'light_pos') {
+                const l = state.lights.find(item => item.id === state.dragTarget.id);
+                if (!l) return;
+
+                let targetX = Math.max(16, Math.min(ex - 16, pos.x));
+                let targetY = Math.max(-ay + 16, Math.min(ay - 16, pos.y - ay));
+                l.snapState = null;
+
+                if (state.dragTarget.startedOnAxis) {
+                    const moveDx = Math.abs(pos.x - state.dragTarget.startX);
+                    const moveDy = Math.abs(pos.y - state.dragTarget.startY);
+                    if (moveDx + moveDy > 3) {
+                        const dragAngleDeg = Math.atan2(moveDy, moveDx) * (180 / Math.PI);
+                        if (dragAngleDeg < 30) {
+                            targetY = 0;
+                            l.snapState = 'AXIS';
+                        } else {
+                            state.dragTarget.startedOnAxis = false;
+                        }
+                    } else {
+                        targetY = 0;
+                        l.snapState = 'AXIS';
+                    }
+                }
+
+                const snapPts = getSnapPoints();
+                let snappedToPoint = false;
+                for (const pt of snapPts) {
+                    if (pt.x > ex - 16) continue;
+                    if (Math.hypot(targetX - pt.x, targetY - pt.y) <= 18) {
+                        targetX = pt.x;
+                        targetY = pt.y;
+                        l.snapState = pt.label;
+                        snappedToPoint = true;
+                        break;
+                    }
+                }
+
+                if (!snappedToPoint && Math.abs(targetY) <= 14) {
+                    targetY = 0;
+                    l.snapState = 'AXIS';
+                }
+
+                l.x = targetX;
+                l.y = targetY;
+                draw();
+            } else if (state.dragTarget.kind === 'light_angle') {
+                const l = state.lights.find(item => item.id === state.dragTarget.id);
+                if (l) {
+                    let ang = Math.atan2(pos.y - (ay + l.y), pos.x - l.x);
+                    const tol = 2.5 * (Math.PI / 180);
+                    if (Math.abs(ang) <= tol) {
+                        ang = 0;
+                    } else if (Math.abs(Math.abs(ang) - Math.PI) <= tol) {
+                        ang = Math.PI;
+                    }
+                    l.angle = ang;
+                    draw();
+                }
+            } else if (state.dragTarget.kind === 'element') {
+                state.elementXRatio = Math.max(0.28, Math.min(0.84, pos.x / width));
+                const newEx = getElementX();
+                state.lights.forEach(item => {
+                    if (item.x > newEx - 16) item.x = Math.max(16, newEx - 16);
+                });
+                if (newEx + state.object.xOffset > newEx - 16) {
+                    state.object.xOffset = -16;
+                }
+                draw();
+            }
+        }
+
+        const onPointerUp = () => { state.dragTarget = null; };
+
+        canvas.addEventListener('mousedown', onPointerDown);
+        window.addEventListener('mousemove', onPointerMove);
+        window.addEventListener('mouseup', onPointerUp);
+        canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+        window.addEventListener('touchmove', onPointerMove, { passive: false });
+        window.addEventListener('touchend', onPointerUp);
+
+        // ============================================================
+        // ARAYÜZ KONTROLLERİ & SENKRONİZASYON
+        // ============================================================
+        function buildColorPalette() {
+            const container = document.getElementById('colorPalette');
+            container.innerHTML = '';
+            RAINBOW.forEach((c, idx) => {
+                const btn = document.createElement('button');
+                btn.title = `${c.name}${c.desc ? ' (' + c.desc + ')' : ''}`;
+                btn.className = 'w-6 h-6 rounded-full transition hover:scale-110 shrink-0';
+                btn.style.backgroundColor = c.hex;
+                btn.dataset.idx = idx;
+                btn.addEventListener('click', () => {
+                    const l = getSelectedLight();
+                    if (!l) return;
+                    l.colorIdx = idx;
+                    l.rainbowMode = false;
+                    syncSelectedLightUI();
+                    draw();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function syncSelectedLightUI() {
+            const l = getSelectedLight();
+            if (!l) return;
+            document.getElementById('selectedLightTitle').textContent = `Işık #${l.id} (Seçili)`;
+
+            document.querySelectorAll('.ltype-btn').forEach(btn => {
+                const active = btn.dataset.ltype === l.type;
+                btn.className = active
+                    ? 'ltype-btn py-1.5 text-[11px] font-medium rounded-lg border border-sky-500 bg-sky-500/20 text-sky-300 transition'
+                    : 'ltype-btn py-1.5 text-[11px] font-medium rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 transition';
+            });
+
+            const cObj = RAINBOW[l.colorIdx];
+            const colorLabel = document.getElementById('selectedColorName');
+            colorLabel.textContent = l.rainbowMode ? 'Beyaz (7 Renk)' : `${cObj.name}${cObj.desc ? ' (' + cObj.desc + ')' : ''}`;
+            colorLabel.style.color = l.rainbowMode ? '#f8fafc' : cObj.hex;
+
+            document.querySelectorAll('#colorPalette button').forEach(btn => {
+                const isActive = !l.rainbowMode && parseInt(btn.dataset.idx, 10) === l.colorIdx;
+                if (isActive) {
+                    btn.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-900', 'scale-110');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-900', 'scale-110');
+                }
+            });
+
+            const fov = l.fovDeg || 48;
+            document.getElementById('dailyFovSlider').value = fov;
+            document.getElementById('dailyFovValue').textContent = `${fov}°`;
+        }
+
+        function updateDailyUsageNote(elType) {
+            const note = document.getElementById('dailyUsageNote');
+            if (!note) return;
+            note.innerHTML = `<strong class="text-sky-300 block mb-1">Kullanım Alanları (${elementNames[elType]}):</strong>${usageNotes[elType] || ''}`;
+        }
+
+        function applyElementUI(elType) {
+            state.elementType = elType;
+            document.querySelectorAll('.el-btn').forEach(b => {
+                const active = b.dataset.type === elType;
+                b.classList.toggle('border-sky-500', active);
+                b.classList.toggle('bg-sky-500/20', active);
+                b.classList.toggle('text-sky-300', active);
+                b.classList.toggle('border-slate-700', !active);
+                b.classList.toggle('bg-slate-800/80', !active);
+            });
+            document.getElementById('focalSection').classList.toggle('hidden', elType === 'plane_glass' || elType === 'plane_mirror');
+            const dailyFocalSec = document.getElementById('dailyFocalSection');
+            if (dailyFocalSec) {
+                dailyFocalSec.classList.toggle('hidden', elType === 'plane_glass' || elType === 'plane_mirror');
+            }
+            document.getElementById('iorSection').classList.toggle('hidden', elType !== 'plane_glass');
+            document.getElementById('presetsSection').classList.toggle('hidden', elType === 'plane_glass');
+            updateDailyUsageNote(elType);
+            draw();
+        }
+
+        document.querySelectorAll('.el-btn').forEach(btn => {
+            btn.addEventListener('click', () => applyElementUI(btn.dataset.type));
+        });
+
+        function syncFocalLength(val) {
+            state.focalLength = parseInt(val, 10);
+            document.getElementById('focalSlider').value = state.focalLength;
+            document.getElementById('focalValue').textContent = `${state.focalLength} px`;
+            document.getElementById('dailyFocalSlider').value = state.focalLength;
+            document.getElementById('dailyFocalValue').textContent = `${state.focalLength} px`;
+            draw();
+        }
+        document.getElementById('focalSlider').addEventListener('input', (e) => syncFocalLength(e.target.value));
+        document.getElementById('dailyFocalSlider').addEventListener('input', (e) => syncFocalLength(e.target.value));
+
+        document.getElementById('iorSlider').addEventListener('input', (e) => {
+            state.iorBase = parseFloat(e.target.value);
+            document.getElementById('iorValue').textContent = state.iorBase.toFixed(2);
+            draw();
+        });
+
+        document.getElementById('dailyFovSlider').addEventListener('input', (e) => {
+            const val = parseInt(e.target.value, 10);
+            document.getElementById('dailyFovValue').textContent = `${val}°`;
+            const l = getSelectedLight();
+            if (l) {
+                l.fovDeg = val;
+                l.type = 'observer';
+                draw();
+            }
+        });
+
+        function syncObjectHeight(val) {
+            state.object.h = parseInt(val, 10);
+            document.getElementById('simObjHeightSlider').value = state.object.h;
+            document.getElementById('simObjHeightValue').textContent = `${state.object.h} px`;
+            document.getElementById('dailyObjHeightSlider').value = state.object.h;
+            document.getElementById('dailyObjHeightValue').textContent = `${state.object.h} px`;
+            draw();
+        }
+        document.getElementById('simObjHeightSlider').addEventListener('input', (e) => syncObjectHeight(e.target.value));
+        document.getElementById('dailyObjHeightSlider').addEventListener('input', (e) => syncObjectHeight(e.target.value));
+
+        function syncShowImageArrow(checked) {
+            state.showImageArrow = checked;
+            document.getElementById('showImageArrowSim').checked = checked;
+            document.getElementById('showImageArrowDaily').checked = checked;
+            draw();
+        }
+        document.getElementById('showImageArrowSim').addEventListener('change', (e) => syncShowImageArrow(e.target.checked));
+        document.getElementById('showImageArrowDaily').addEventListener('change', (e) => syncShowImageArrow(e.target.checked));
+
+        document.getElementById('addLightBtn').addEventListener('click', () => {
+            const id = state.nextLightId++;
+            state.lights.push({
+                id,
+                x: Math.max(60, getElementX() - 260),
+                y: ((id % 3) - 1) * 55,
+                angle: 0,
+                colorIdx: (id - 1) % RAINBOW.length,
+                rainbowMode: false,
+                type: state.activeTab === 'daily' ? 'observer' : 'ray',
+                fovDeg: 48,
+                snapState: null
+            });
+            state.selectedLightId = id;
+            syncSelectedLightUI();
+            draw();
+        });
+
+        document.getElementById('deleteLightBtn').addEventListener('click', () => {
+            if (state.lights.length <= 1) return;
+            state.lights = state.lights.filter(l => l.id !== state.selectedLightId);
+            state.selectedLightId = state.lights[state.lights.length - 1].id;
+            syncSelectedLightUI();
+            draw();
+        });
+
+        document.getElementById('rainbowModeBtn').addEventListener('click', () => {
+            const l = getSelectedLight();
+            if (!l) return;
+            l.rainbowMode = !l.rainbowMode;
+            syncSelectedLightUI();
+            draw();
+        });
+
+        document.querySelectorAll('.ltype-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const l = getSelectedLight();
+                if (!l) return;
+                l.type = btn.dataset.ltype;
+                syncSelectedLightUI();
+                draw();
+            });
+        });
+
+        document.getElementById('presetParallel').addEventListener('click', () => {
+            const l = getSelectedLight();
+            if (l) { l.angle = 0; draw(); }
+        });
+        document.getElementById('presetFocus').addEventListener('click', () => {
+            const l = getSelectedLight();
+            if (!l) return;
+            const ex = getElementX();
+            const targetX = state.elementType === 'convex_mirror' ? ex + state.focalLength : ex - state.focalLength;
+            l.angle = Math.atan2(0 - l.y, targetX - l.x);
+            draw();
+        });
+        document.getElementById('presetCenter').addEventListener('click', () => {
+            const l = getSelectedLight();
+            if (!l) return;
+            const ex = getElementX();
+            if (state.elementType === 'concave_mirror') {
+                l.angle = Math.atan2(0 - l.y, (ex - 2 * state.focalLength) - l.x);
+            } else if (state.elementType === 'convex_mirror') {
+                l.angle = Math.atan2(0 - l.y, (ex + 2 * state.focalLength) - l.x);
+            } else {
+                l.angle = Math.atan2(0 - l.y, ex - l.x);
+            }
+            draw();
+        });
+
+        document.getElementById('showVirtual').addEventListener('change', (e) => { state.showVirtual = e.target.checked; draw(); });
+        document.getElementById('showNormal').addEventListener('change', (e) => { state.showNormal = e.target.checked; draw(); });
+        document.getElementById('showParallelMarks').addEventListener('change', (e) => { state.showParallelMarks = e.target.checked; draw(); });
+        document.getElementById('showGrid').addEventListener('change', (e) => { state.showGrid = e.target.checked; draw(); });
+
+        document.getElementById('themeToggle').addEventListener('click', () => {
+            state.theme = state.theme === 'dark' ? 'light' : 'dark';
+            const body = document.getElementById('appBody');
+            const panel = document.getElementById('controlPanel');
+            document.getElementById('sunIcon').classList.toggle('hidden');
+            document.getElementById('moonIcon').classList.toggle('hidden');
+            if (state.theme === 'light') {
+                body.classList.add('light-theme', 'bg-slate-100', 'text-slate-900');
+                body.classList.remove('bg-slate-950', 'text-slate-100');
+                panel.classList.replace('bg-slate-900/95', 'bg-white/95');
+                panel.classList.replace('border-slate-800', 'border-slate-200');
+            } else {
+                body.classList.remove('light-theme', 'bg-slate-100', 'text-slate-900');
+                body.classList.add('bg-slate-950', 'text-slate-100');
+                panel.classList.replace('bg-white/95', 'bg-slate-900/95');
+                panel.classList.replace('border-slate-200', 'border-slate-800');
+            }
+            draw();
+        });
+
+        const panel = document.getElementById('controlPanel');
+        document.getElementById('togglePanelBtn').addEventListener('click', () => panel.classList.remove('-translate-x-full'));
+        document.getElementById('closePanelBtn').addEventListener('click', () => panel.classList.add('-translate-x-full'));
+
+        // Sekme Geçişi: Simülasyon (Sadece Işın) <-> Günlük Hayat (2. Alan: Gözlemci)
+        const tabSimBtn = document.getElementById('tabSimBtn');
+        const tabDailyBtn = document.getElementById('tabDailyBtn');
+        const simTabContent = document.getElementById('simTabContent');
+        const dailyTabContent = document.getElementById('dailyTabContent');
+
+        function switchTab(tab) {
+            state.activeTab = tab;
+            const isSim = tab === 'sim';
+            simTabContent.classList.toggle('hidden', !isSim);
+            dailyTabContent.classList.toggle('hidden', isSim);
+
+            const l = getSelectedLight() || state.lights[0];
+            if (l) {
+                if (isSim) {
+                    if (l.type === 'observer') l.type = 'ray';
+                } else {
+                    l.type = 'observer';
+                }
+            }
+
+            tabSimBtn.className = isSim
+                ? 'py-1.5 text-xs font-semibold rounded-lg bg-sky-500 text-slate-950 transition shadow-sm'
+                : 'py-1.5 text-xs font-semibold rounded-lg text-slate-300 hover:text-white transition';
+            tabDailyBtn.className = !isSim
+                ? 'py-1.5 text-xs font-semibold rounded-lg bg-sky-500 text-slate-950 transition shadow-sm'
+                : 'py-1.5 text-xs font-semibold rounded-lg text-slate-300 hover:text-white transition';
+
+            syncSelectedLightUI();
+            draw();
+        }
+
+        tabSimBtn.addEventListener('click', () => switchTab('sim'));
+        tabDailyBtn.addEventListener('click', () => switchTab('daily'));
+
+        window.addEventListener('load', () => {
+            buildColorPalette();
+            resize();
+            syncSelectedLightUI();
+            updateDailyUsageNote(state.elementType);
+        });
+    </script>
+</body>
+</html>
